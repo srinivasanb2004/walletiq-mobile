@@ -9,7 +9,6 @@ import {
 import {
   deleteToken,
   getToken,
-  onMessage,
 } from "firebase/messaging"
 
 import {
@@ -92,8 +91,8 @@ async function getNativeToken(): Promise<
       let errorListener: any
       let timeout:
         | ReturnType<
-            typeof setTimeout
-          >
+          typeof setTimeout
+        >
         | undefined
 
       const cleanup =
@@ -105,12 +104,12 @@ async function getNativeToken(): Promise<
           try {
             await registrationListener
               ?.remove?.()
-          } catch {}
+          } catch { }
 
           try {
             await errorListener
               ?.remove?.()
-          } catch {}
+          } catch { }
         }
 
       const finish =
@@ -135,7 +134,7 @@ async function getNativeToken(): Promise<
             (token: any) => {
               void finish(
                 token?.value ||
-                  null
+                null
               )
             }
           )
@@ -279,6 +278,22 @@ export default function PushNotificationsSettings() {
             setSupported(true)
           }
 
+          /*
+            Create Android notification channel.
+        
+            Android 8+ uses notification channels
+            to control sound, priority and visibility.
+          */
+          await nativePush.createChannel({
+            id: "walletiq-default",
+            name: "WalletIQ Notifications",
+            description:
+              "WalletIQ financial reminders and alerts",
+            importance: 5,
+            visibility: 1,
+            sound: "default",
+          })
+
           const permission =
             await nativePush
               .checkPermissions()
@@ -308,31 +323,25 @@ export default function PushNotificationsSettings() {
 
             return
           }
-
           const response =
             await fetch(
-              `/api/push/subscription?token=${encodeURIComponent(
-                token
-              )}`,
+              "/api/push/subscription",
               {
-                cache:
-                  "no-store",
+                method: "POST",
+                headers: {
+                  "Content-Type":
+                    "application/json",
+                },
+                body: JSON.stringify({
+                  token,
+                  userAgent:
+                    `WalletIQ Android | ${navigator.userAgent}`,
+                }),
               }
             )
 
-          const data =
-            response.ok
-              ? await response.json()
-              : {
-                  enabled:
-                    false,
-                }
-
           if (!cancelled) {
-            setDeviceEnabled(
-              data.enabled ===
-                true
-            )
+            setDeviceEnabled(response.ok)
           }
 
           return
@@ -421,36 +430,25 @@ export default function PushNotificationsSettings() {
 
           return
         }
-
         const response =
           await fetch(
-            `/api/push/subscription?token=${encodeURIComponent(
-              token
-            )}`,
+            "/api/push/subscription",
             {
-              cache:
-                "no-store",
+              method: "POST",
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
+              body: JSON.stringify({
+                token,
+                userAgent:
+                  navigator.userAgent,
+              }),
             }
           )
 
-        if (!response.ok) {
-          if (!cancelled) {
-            setDeviceEnabled(
-              false
-            )
-          }
-
-          return
-        }
-
-        const data =
-          await response.json()
-
         if (!cancelled) {
-          setDeviceEnabled(
-            data.enabled ===
-              true
-          )
+          setDeviceEnabled(response.ok)
         }
       } catch (error) {
         console.error(
@@ -477,194 +475,6 @@ export default function PushNotificationsSettings() {
     }
   }, [])
 
-  /* ========================================
-     FOREGROUND NOTIFICATIONS
-  ======================================== */
-
-  useEffect(() => {
-    const nativePush =
-      getNativePushPlugin()
-
-    /* NATIVE ANDROID */
-
-    if (nativePush) {
-      let listener: any
-
-      ;(async () => {
-        listener =
-          await nativePush
-            .addListener(
-              "pushNotificationReceived",
-              (
-                notification: any
-              ) => {
-                const title =
-                  notification
-                    ?.title ||
-                  "WalletIQ"
-
-                const body =
-                  notification
-                    ?.body ||
-                  "You have a new notification."
-
-                setMessage(
-                  `${title}: ${body}`
-                )
-              }
-            )
-      })()
-
-      return () => {
-        try {
-          void listener?.remove?.()
-        } catch {}
-      }
-    }
-
-    /* WEB */
-
-    let unsubscribe:
-      | (() => void)
-      | undefined
-
-    ;(async () => {
-      const messaging =
-        await browserMessaging()
-
-      if (!messaging) {
-        return
-      }
-
-      unsubscribe =
-        onMessage(
-          messaging,
-          async (
-            payload
-          ) => {
-            const title =
-              payload.data
-                ?.title ||
-              payload
-                .notification
-                ?.title ||
-              "WalletIQ"
-
-            const body =
-              payload.data
-                ?.body ||
-              payload
-                .notification
-                ?.body ||
-              "You have a new notification."
-
-            const url =
-              payload.data
-                ?.url ||
-              "/dashboard"
-
-            setMessage(
-              `${title}: ${body}`
-            )
-
-            if (
-              "Notification" in
-                window &&
-              Notification
-                .permission ===
-                "granted"
-            ) {
-              try {
-                const registration =
-                  await navigator
-                    .serviceWorker
-                    .ready
-
-                await registration
-                  .showNotification(
-                    title,
-                    {
-                      body,
-
-                      icon:
-                        "/icon.png",
-
-                      badge:
-                        "/icon.png",
-
-                      data: {
-                        url,
-                      },
-
-                      tag:
-                        payload
-                          .messageId ||
-                        `walletiq-${Date.now()}`,
-                    }
-                  )
-              } catch (
-                error
-              ) {
-                console.error(
-                  "WalletIQ foreground notification error:",
-                  error
-                )
-              }
-            }
-          }
-        )
-    })()
-
-    return () => {
-      unsubscribe?.()
-    }
-  }, [])
-
-  /* ========================================
-     NATIVE NOTIFICATION TAP
-  ======================================== */
-
-  useEffect(() => {
-    const nativePush =
-      getNativePushPlugin()
-
-    if (!nativePush) {
-      return
-    }
-
-    let listener: any
-
-    ;(async () => {
-      listener =
-        await nativePush
-          .addListener(
-            "pushNotificationActionPerformed",
-            (
-              action: any
-            ) => {
-              const url =
-                action
-                  ?.notification
-                  ?.data?.url
-
-              if (
-                typeof url ===
-                  "string" &&
-                url.startsWith("/")
-              ) {
-                window.location.href =
-                  url
-              }
-            }
-          )
-    })()
-
-    return () => {
-      try {
-        void listener?.remove?.()
-      } catch {}
-    }
-  }, [])
 
   /* ========================================
      SAVE PREFERENCES
@@ -794,7 +604,7 @@ export default function PushNotificationsSettings() {
         if (!response.ok) {
           throw new Error(
             data.error ||
-              "Could not save this Android device."
+            "Could not save this Android device."
           )
         }
 
@@ -910,7 +720,7 @@ export default function PushNotificationsSettings() {
       if (!response.ok) {
         throw new Error(
           data.error ||
-            "Could not save this device."
+          "Could not save this device."
         )
       }
 
@@ -991,7 +801,7 @@ export default function PushNotificationsSettings() {
         if (!response.ok) {
           throw new Error(
             data.error ||
-              "Could not remove this Android device."
+            "Could not remove this Android device."
           )
         }
 
@@ -1030,9 +840,9 @@ export default function PushNotificationsSettings() {
 
               ...(registration
                 ? {
-                    serviceWorkerRegistration:
-                      registration,
-                  }
+                  serviceWorkerRegistration:
+                    registration,
+                }
                 : {}),
             }
           ).catch(
@@ -1121,7 +931,7 @@ export default function PushNotificationsSettings() {
       if (!response.ok) {
         throw new Error(
           data.error ||
-            "Test notification failed."
+          "Test notification failed."
         )
       }
 
