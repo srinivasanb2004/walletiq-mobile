@@ -8,6 +8,8 @@ const config: CapacitorConfig = {
 
   server: {
     url: 'https://ai-expense-tracker-sage-seven.vercel.app',
+    hostname: 'ai-expense-tracker-sage-seven.vercel.app',
+    androidScheme: 'https',
     cleartext: false,
   },
 }

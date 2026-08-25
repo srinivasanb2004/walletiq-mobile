@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "792020894088",
+    "project_id": "walletiq-a8ee1",
+    "storage_bucket": "walletiq-a8ee1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:792020894088:android:cd7ed142f54694a21c7a3d",
+        "android_client_info": {
+          "package_name": "com.walletiq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAyJLICEX66CdAeV69fPaIYSzwXfttSPmk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
